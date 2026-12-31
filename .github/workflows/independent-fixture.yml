@@ -1,0 +1,45 @@
+name: Independent schema and landing preview
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /db/
+            /tests/check-schema.sh
+      - run: bash tests/check-schema.sh
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /index.php
+            /styles/bootstrap.css
+            /styles/style.css
+            /tests/capture-landing-preview.sh
+      - name: Confirm no backend or old binary assets are checked out
+        run: |
+          test ! -e signup_sub.php
+          test ! -e signin_sub.php
+          test ! -e screens
+          test ! -e img
+      - run: bash tests/capture-landing-preview.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offline-landing-preview
+          path: artifacts/oet-landing-page.png
+          if-no-files-found: error
+          retention-days: 7
